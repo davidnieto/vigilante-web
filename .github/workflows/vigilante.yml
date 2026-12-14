@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
+    inputs:
+      simular_caida:
+        description: "Simular una caída para probar el aviso de Discord"
+        type: boolean
+        default: false
 
 concurrency:
   group: vigilante
@@ -34,6 +39,10 @@ jobs:
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           DISCORD_MENTION: ${{ vars.DISCORD_MENTION }}
+          # Con "simular_caida" se comprueba una dirección que no existe.
+          BASE_URL: ${{ inputs.simular_caida && 'https://comunidad.tutellus.com/prueba-de-aviso' || 'https://comunidad.tutellus.com' }}
+          RETRIES: ${{ inputs.simular_caida && '1' || '3' }}
+          NOTE_PREFIX: ${{ inputs.simular_caida && '🧪 PRUEBA DE AVISO, la web está bien. ' || '' }}
 
       - name: Guardar el estado si cambió
         if: always() && steps.check.outputs.changed == 'true'

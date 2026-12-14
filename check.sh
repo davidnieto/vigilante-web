@@ -7,6 +7,7 @@
 #   DISCORD_WEBHOOK_URL  dirección del webhook (obligatoria salvo con DRY_RUN=1)
 #   DISCORD_MENTION      opcional, p. ej. "<@123456789>" para que suene la mención
 #   DRY_RUN=1            imprime el aviso en vez de enviarlo
+#   NOTE_PREFIX          texto que se antepone al aviso (para pruebas)
 #   BASE_URL, STATE_FILE, REMIND_EVERY, RETRIES, RETRY_WAIT  para pruebas
 
 set -u
@@ -79,6 +80,7 @@ human() { # segundos -> "1 h 05 min"
 
 notify() {
   local text="$1"
+  text="${NOTE_PREFIX:-}$text"
   [ -n "${DISCORD_MENTION:-}" ] && text="$DISCORD_MENTION $text"
   if [ "${DRY_RUN:-0}" = "1" ]; then
     printf -- '--- aviso (no enviado) ---\n%s\n---\n' "$text"
