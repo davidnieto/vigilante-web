@@ -1,0 +1,25 @@
+name: Mantener activo
+
+# GitHub desactiva los workflows programados de un repositorio sin actividad
+# durante 60 días. Reactivarlos cada semana reinicia ese contador.
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Reactivar los workflows programados
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for wf in vigilante.yml mantener-activo.yml; do
+            gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$wf/enable"
+          done
