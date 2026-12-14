@@ -13,7 +13,8 @@ sigue caída y cuando se recupera. Se ejecuta en GitHub Actions, fuera del servi
 | La API de WordPress responde con el nombre del sitio | base de datos caída |
 | La API lista las rutas de LearnDash y BuddyBoss | plugin desactivado tras una actualización |
 
-Cada comprobación se reintenta tres veces antes de darla por fallida.
+Cada comprobación se reintenta tres veces antes de darla por fallida. Si la web responde bien pero
+alguna página tarda 5 segundos o más en dos medidas seguidas, avisa de que va lenta.
 
 ## Configuración
 

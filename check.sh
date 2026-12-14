@@ -8,6 +8,7 @@
 #   DISCORD_MENTION      opcional, p. ej. "<@123456789>" para que suene la mención
 #   DRY_RUN=1            imprime el aviso en vez de enviarlo
 #   NOTE_PREFIX          texto que se antepone al aviso (para pruebas)
+#   SLOW_SECONDS         segundos a partir de los que una página cuenta como lenta (5)
 #   BASE_URL, STATE_FILE, REMIND_EVERY, RETRIES, RETRY_WAIT  para pruebas
 
 set -u
@@ -18,6 +19,7 @@ REMIND_EVERY="${REMIND_EVERY:-3600}"
 RETRIES="${RETRIES:-3}"
 RETRY_WAIT="${RETRY_WAIT:-15}"
 TIMEOUT=30
+SLOW_SECONDS="${SLOW_SECONDS:-5}"
 USER_AGENT="comunidad-vigilante/1.0"
 
 # nombre | ruta | código esperado | texto que debe aparecer (expresión regular,
@@ -32,12 +34,14 @@ CHECKS=(
 )
 
 tmp="$(mktemp)"
-trap 'rm -f "$tmp"' EXIT
+trap 'rm -f "$tmp" "$tmp.time"' EXIT
 
 # Devuelve vacío si la comprobación pasa, o el motivo del fallo.
 check_once() {
-  local path="$1" want_code="$2" pattern="$3" code
-  code="$(curl -s -i -m "$TIMEOUT" -A "$USER_AGENT" -o "$tmp" -w '%{http_code}' "$BASE_URL$path" 2>/dev/null)"
+  local path="$1" want_code="$2" pattern="$3" code out
+  out="$(curl -s -i -m "$TIMEOUT" -A "$USER_AGENT" -o "$tmp" -w '%{http_code} %{time_total}' "$BASE_URL$path" 2>/dev/null)"
+  code="${out%% *}"
+  echo "${out##* }" >"$tmp.time"
   if [ "$code" = "000" ] || [ -z "$code" ]; then
     echo "no responde (sin conexión o más de ${TIMEOUT}s)"
   elif [ "$code" != "$want_code" ]; then
@@ -47,7 +51,11 @@ check_once() {
   fi
 }
 
+# ¿Tarda $1 segundos más que el umbral?
+is_slow() { awk -v t="$1" -v max="$SLOW_SECONDS" 'BEGIN { exit !(t >= max) }'; }
+
 failures=()
+slow=()
 for check in "${CHECKS[@]}"; do
   IFS='|' read -r name path want_code pattern <<<"$check"
   reason=""
@@ -57,7 +65,18 @@ for check in "${CHECKS[@]}"; do
     [ "$attempt" -lt "$RETRIES" ] && sleep "$RETRY_WAIT"
   done
   if [ -z "$reason" ]; then
-    echo "OK     $name"
+    secs="$(cat "$tmp.time" 2>/dev/null || echo 0)"
+    if is_slow "$secs"; then
+      # Se mide otra vez para no avisar por un tirón puntual.
+      sleep "$RETRY_WAIT"
+      [ -z "$(check_once "$path" "$want_code" "$pattern")" ] && secs="$(cat "$tmp.time")"
+    fi
+    if is_slow "$secs"; then
+      echo "LENTA  $name: ${secs}s"
+      slow+=("• **$name**: tarda $(printf '%.0f' "$secs") s")
+    else
+      echo "OK     $name (${secs}s)"
+    fi
   else
     echo "FALLO  $name: $reason"
     failures+=("• **$name**: $reason")
@@ -112,6 +131,20 @@ $list" || rc=1
   fi
 elif [ "$status" = "down" ]; then
   notify "🟢 **comunidad.tutellus.com vuelve a funcionar** (estuvo con problemas $(human $((now - down_since))))" || rc=1
+  status="up"; down_since=0; last_notified=0
+elif [ "${#slow[@]}" -gt 0 ]; then
+  list="$(printf '%s\n' "${slow[@]}")"
+  if [ "$status" != "slow" ]; then
+    notify "🟡 **comunidad.tutellus.com responde, pero lenta** (lo normal es 1 s)
+$list" || rc=1
+    status="slow"; down_since="$now"; last_notified="$now"
+  elif [ $((now - last_notified)) -ge "$REMIND_EVERY" ]; then
+    notify "🟡 **comunidad.tutellus.com sigue lenta** (desde hace $(human $((now - down_since))))
+$list" || rc=1
+    last_notified="$now"
+  fi
+elif [ "$status" = "slow" ]; then
+  notify "🟢 **comunidad.tutellus.com vuelve a responder rápido** (estuvo lenta $(human $((now - down_since))))" || rc=1
   status="up"; down_since=0; last_notified=0
 fi
 
