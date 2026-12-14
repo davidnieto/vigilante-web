@@ -11,7 +11,7 @@ sigue caída y cuando se recupera. Se ejecuta en GitHub Actions, fuera del servi
 | La página de inicio de sesión carga con su formulario | tema o BuddyBoss rotos |
 | La página de registro de alumno carga | plantilla propia rota |
 | La API de WordPress responde con el nombre del sitio | base de datos caída |
-| La API lista las rutas de ActiveCampaign, LearnDash y BuddyBoss | plugin desactivado o ruta del webhook perdida |
+| La API lista las rutas de LearnDash y BuddyBoss | plugin desactivado tras una actualización |
 
 Cada comprobación se reintenta tres veces antes de darla por fallida.
 

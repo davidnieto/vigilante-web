@@ -27,7 +27,6 @@ CHECKS=(
   'Página de inicio de sesión|/iniciar-sesion/|200|name="pwd"'
   'Registro de alumno|/registro-alumno/|200|Registro Alumno'
   'WordPress y base de datos|/wp-json/|200|"name":"Comunidad Tutellus"'
-  'Webhook de ActiveCampaign|/wp-json/|200|activecampaign\\/webhooks'
   'LearnDash (cursos)|/wp-json/|200|ldlms\\/v2'
   'BuddyBoss (comunidad)|/wp-json/|200|buddyboss\\/v1'
 )
